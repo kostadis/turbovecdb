@@ -34,6 +34,48 @@ fn run(args: &[&str]) -> String {
 }
 
 #[test]
+fn help_does_not_require_a_database() {
+    for flag in ["--help", "-h"] {
+        let output = Command::new(binary_path()).arg(flag).output().unwrap();
+        assert!(output.status.success(), "{flag}: {output:?}");
+        assert!(String::from_utf8_lossy(&output.stdout).contains("Usage: turbovecdb-cli"));
+        assert!(output.stderr.is_empty());
+    }
+}
+
+#[test]
+fn invalid_arguments_report_usage_instead_of_panicking() {
+    let db = unique_db();
+    let cases: &[&[&str]] = &[
+        &[],
+        &["--version"],
+        &["count", "--collection", "test"],
+        &["--db"],
+        &["--db", &db, "count", "--collection"],
+        &["--db", &db, "count", "--collection", "test", "--k", "2"],
+        &["--db", &db, "count", "--collection", "test", "--db", &db],
+        &["--db", &db, "query", "--collection", "test", "--vector", "1"],
+        &["--db", &db, "add", "--collection", "test", "--vector", "1"],
+        &["--db", &db, "add", "--collection", "test", "--id", "a", "--vector", "x"],
+        &["--db", &db, "query", "--collection", "test", "--vector", "1", "--k", "x"],
+        &[
+            "--db", &db, "add", "--collection", "test", "--vector", "1", "--id", "a",
+            "--metadata", "not-json",
+        ],
+        &["--db", &db, "count", "--collection", "invalid name"],
+    ];
+    for args in cases {
+        let output = Command::new(binary_path()).args(*args).output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{args:?}: {stderr}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+        assert!(stderr.contains("Usage: turbovecdb-cli"), "{args:?}: {stderr}");
+        assert!(!stderr.contains("panicked"), "{args:?}: {stderr}");
+        assert!(!PathBuf::from(&db).exists(), "{args:?} created a database");
+    }
+}
+
+#[test]
 fn test_create_add_twice_and_count() {
     let db = unique_db();
 
