@@ -104,7 +104,9 @@ fn run() -> Result<(), &'static str> {
             return Err("duplicate flag");
         }
         let value = args.next().ok_or("missing flag value")?;
-        if value.starts_with("--") || (value.is_empty() && arg != "--metadata") {
+        // Names and IDs are literal strings, even when they start with "--".
+        let literal = matches!(arg.as_str(), "--collection" | "--id");
+        if (!literal && value.starts_with("--")) || (value.is_empty() && arg != "--metadata") {
             return Err("missing flag value");
         }
         *slot = Some(value);

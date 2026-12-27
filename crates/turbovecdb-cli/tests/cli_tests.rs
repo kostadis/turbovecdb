@@ -52,6 +52,8 @@ fn invalid_arguments_report_usage_instead_of_panicking() {
         &["count", "--collection", "test"],
         &["--db"],
         &["--db", &db, "count", "--collection"],
+        &["--db", &db, "count", "--collection", ""],
+        &["--db", &db, "add", "--collection", "test", "--id", "--vector", "1"],
         &["--db", &db, "count", "--collection", "test", "--k", "2"],
         &["--db", &db, "count", "--collection", "test", "--db", &db],
         &["--db", &db, "query", "--collection", "test", "--vector", "1"],
@@ -73,6 +75,24 @@ fn invalid_arguments_report_usage_instead_of_panicking() {
         assert!(!stderr.contains("panicked"), "{args:?}: {stderr}");
         assert!(!PathBuf::from(&db).exists(), "{args:?} created a database");
     }
+}
+
+#[test]
+fn double_dash_names_and_ids_are_literal_values() {
+    let db = unique_db();
+    let vector = "1,0,0,0,0,0,0,0";
+    run(&[
+        "--db", &db, "add", "--collection", "--archive", "--id", "--old", "--vector", vector,
+    ]);
+
+    let count = run(&["--db", &db, "count", "--collection", "--archive"]);
+    assert_eq!(count, r#"{"count": 1}"#);
+
+    let out = run(&[
+        "--db", &db, "query", "--collection", "--archive", "--vector", vector, "--k", "1",
+    ]);
+    let results: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(results[0]["id"], "--old");
 }
 
 #[test]
